@@ -1,0 +1,305 @@
+<?xml version="1.0"?>
+<robot name="vehicle_arm">
+  <!--
+    PlaCo adds a free-flyer joint in front of the URDF root automatically.
+    base_link is therefore the vehicle floating base; an explicit world link
+    must not be added here.
+  -->
+  <material name="chassis_blue">
+    <color rgba="0.12 0.32 0.72 1.0"/>
+  </material>
+  <material name="wheel_black">
+    <color rgba="0.05 0.05 0.05 1.0"/>
+  </material>
+  <material name="arm_orange">
+    <color rgba="0.92 0.42 0.08 1.0"/>
+  </material>
+  <material name="torch_red">
+    <color rgba="0.85 0.08 0.08 1.0"/>
+  </material>
+  <material name="tcp_green">
+    <color rgba="0.18 0.82 0.35 1.0"/>
+  </material>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="0 0 0"/>
+      <mass value="80.0"/>
+      <inertia ixx="2.98" ixy="0" ixz="0" iyy="7.08" iyz="0" izz="9.17"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <box size="1.0 0.65 0.25"/>
+      </geometry>
+      <material name="chassis_blue"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry>
+        <box size="1.0 0.65 0.25"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!--
+    WheelTask assumes the wheel axle is the local joint-frame Z axis.
+    rpy="-pi/2 0 0" maps that local Z axis onto world/chassis +Y, so the
+    rolling direction is chassis X.
+  -->
+  <link name="wheel_LF_link">
+    <inertial>
+      <mass value="2.0"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.012" iyz="0" izz="0.0225"/>
+    </inertial>
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+    </collision>
+  </link>
+  <joint name="wheel_LF" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_LF_link"/>
+    <origin xyz="0.34 0.365 -0.20" rpy="-1.57079632679 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="80" velocity="20"/>
+  </joint>
+
+  <link name="wheel_RF_link">
+    <inertial>
+      <mass value="2.0"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.012" iyz="0" izz="0.0225"/>
+    </inertial>
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+    </collision>
+  </link>
+  <joint name="wheel_RF" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_RF_link"/>
+    <origin xyz="0.34 -0.365 -0.20" rpy="-1.57079632679 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="80" velocity="20"/>
+  </joint>
+
+  <link name="wheel_LR_link">
+    <inertial>
+      <mass value="2.0"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.012" iyz="0" izz="0.0225"/>
+    </inertial>
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+    </collision>
+  </link>
+  <joint name="wheel_LR" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_LR_link"/>
+    <origin xyz="-0.34 0.365 -0.20" rpy="-1.57079632679 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="80" velocity="20"/>
+  </joint>
+
+  <link name="wheel_RR_link">
+    <inertial>
+      <mass value="2.0"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.012" iyz="0" izz="0.0225"/>
+    </inertial>
+    <visual>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+      <material name="wheel_black"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.15" length="0.08"/></geometry>
+    </collision>
+  </link>
+  <joint name="wheel_RR" type="continuous">
+    <parent link="base_link"/>
+    <child link="wheel_RR_link"/>
+    <origin xyz="-0.34 -0.365 -0.20" rpy="-1.57079632679 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="80" velocity="20"/>
+  </joint>
+
+  <link name="arm_base">
+    <inertial>
+      <mass value="8.0"/>
+      <inertia ixx="0.08" ixy="0" ixz="0" iyy="0.08" iyz="0" izz="0.08"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.075"/>
+      <geometry><cylinder radius="0.12" length="0.15"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.075"/>
+      <geometry><cylinder radius="0.12" length="0.15"/></geometry>
+    </collision>
+  </link>
+  <joint name="arm_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="arm_base"/>
+    <origin xyz="-0.12 0 0.125"/>
+  </joint>
+
+  <link name="arm_link1">
+    <inertial>
+      <origin xyz="0 0 0.075"/>
+      <mass value="4.0"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.012" iyz="0" izz="0.008"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.075"/>
+      <geometry><cylinder radius="0.065" length="0.15"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+  </link>
+  <joint name="joint1" type="revolute">
+    <parent link="arm_base"/>
+    <child link="arm_link1"/>
+    <origin xyz="0 0 0.15"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="120" velocity="2.5"/>
+  </joint>
+
+  <link name="arm_link2">
+    <inertial>
+      <origin xyz="0.18 0 0"/>
+      <mass value="5.0"/>
+      <inertia ixx="0.015" ixy="0" ixz="0" iyy="0.045" iyz="0" izz="0.045"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.18 0 0" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.055" length="0.36"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+  </link>
+  <joint name="joint2" type="revolute">
+    <parent link="arm_link1"/>
+    <child link="arm_link2"/>
+    <origin xyz="0 0 0.15"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.6" upper="2.6" effort="120" velocity="2.5"/>
+  </joint>
+
+  <link name="arm_link3">
+    <inertial>
+      <origin xyz="0.17 0 0"/>
+      <mass value="4.0"/>
+      <inertia ixx="0.012" ixy="0" ixz="0" iyy="0.032" iyz="0" izz="0.032"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.17 0 0" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.05" length="0.34"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+  </link>
+  <joint name="joint3" type="revolute">
+    <parent link="arm_link2"/>
+    <child link="arm_link3"/>
+    <origin xyz="0.36 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.8" upper="2.8" effort="100" velocity="2.5"/>
+  </joint>
+
+  <link name="arm_link4">
+    <inertial>
+      <origin xyz="0.075 0 0"/>
+      <mass value="2.5"/>
+      <inertia ixx="0.006" ixy="0" ixz="0" iyy="0.012" iyz="0" izz="0.012"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.075 0 0" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.045" length="0.15"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+  </link>
+  <joint name="joint4" type="revolute">
+    <parent link="arm_link3"/>
+    <child link="arm_link4"/>
+    <origin xyz="0.34 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-3.14159" upper="3.14159" effort="60" velocity="3.0"/>
+  </joint>
+
+  <link name="arm_link5">
+    <inertial>
+      <origin xyz="0.06 0 0"/>
+      <mass value="1.8"/>
+      <inertia ixx="0.004" ixy="0" ixz="0" iyy="0.008" iyz="0" izz="0.008"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.06 0 0" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.04" length="0.12"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+  </link>
+  <joint name="joint5" type="revolute">
+    <parent link="arm_link4"/>
+    <child link="arm_link5"/>
+    <origin xyz="0.15 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.8" upper="2.8" effort="50" velocity="3.0"/>
+  </joint>
+
+  <link name="arm_link6">
+    <inertial>
+      <origin xyz="0.05 0 0"/>
+      <mass value="1.2"/>
+      <inertia ixx="0.003" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.05 0 0" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.035" length="0.10"/></geometry>
+      <material name="arm_orange"/>
+    </visual>
+  </link>
+  <joint name="joint6" type="revolute">
+    <parent link="arm_link5"/>
+    <child link="arm_link6"/>
+    <origin xyz="0.12 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-3.14159" upper="3.14159" effort="40" velocity="3.5"/>
+  </joint>
+
+  <link name="torch">
+    <inertial>
+      <origin xyz="0.075 0 0"/>
+      <mass value="0.8"/>
+      <inertia ixx="0.002" ixy="0" ixz="0" iyy="0.004" iyz="0" izz="0.004"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.075 0 0" rpy="0 1.57079632679 0"/>
+      <geometry><cylinder radius="0.025" length="0.15"/></geometry>
+      <material name="torch_red"/>
+    </visual>
+  </link>
+  <joint name="torch_fixed" type="fixed">
+    <parent link="arm_link6"/>
+    <child link="torch"/>
+    <origin xyz="0.10 0 0"/>
+  </joint>
+
+  <!-- Explicit TCP at the physical tip of the 0.15 m torch cylinder. -->
+  <link name="tcp">
+    <visual>
+      <geometry><sphere radius="0.015"/></geometry>
+      <material name="tcp_green"/>
+    </visual>
+  </link>
+  <joint name="tcp_fixed" type="fixed">
+    <parent link="torch"/>
+    <child link="tcp"/>
+    <origin xyz="0.15 0 0"/>
+  </joint>
+</robot>

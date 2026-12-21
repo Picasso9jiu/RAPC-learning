@@ -1,0 +1,37 @@
+# Local Python environments and caches
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# CMake and compiled artifacts
+Placo/build/
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.so
+*.dll
+*.exe
+
+# Local build environments and temporary outputs
+.cache/
+*.log
+*.core
+core.*
+
+# Editor and operating-system files
+.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Keep the two supplied Word background documents outside this repository.
+*.docx
+# Local PlaCo-specific settings and build logs
+Placo/.claude/settings.local.json
+Placo/build error.txt
+# Local editor configuration
+**/.vscode/
+**/.claude/
