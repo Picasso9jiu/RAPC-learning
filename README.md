@@ -1,6 +1,6 @@
-# RAPC-learning
+# RAPC-learning(Robotic Arm Planning and Control Learning)
 
-RAPC-learning 是 **Robotic Arm Planning and Control Learning** 的缩写。本仓库用于记录机械臂规划控制的学习过程，基础工程来自 PlaCo 的车臂协同项目。
+本仓库用于记录机械臂规划控制的学习过程，基础工程来自 PlaCo 的车臂协同项目。
 
 当前学习方式是先用小实验理解基础概念，再回到 PlaCo 原工程阅读实现。学习内容包括末端目标、正运动学、雅可比、数值逆运动学、关节约束、轨迹时间参数化、碰撞检测、姿态选择和扰动补偿。后续会继续分析 PlaCo 的 `KinematicsSolver`、车轮任务、末端任务和二次规划实现。
 
