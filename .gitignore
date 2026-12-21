@@ -35,3 +35,12 @@ Placo/build error.txt
 # Local editor configuration
 **/.vscode/
 **/.claude/
+
+# Generated learning trajectories and replay files
+/arm_ik_trajectory.json
+/arm_disturbance_replay.json
+/arm_tracking_replay.json
+/arm_tracking_predicted_replay.json
+/arm_tracking_limited_replay.json
+/arm_tracking_bounded_replay.json
+/placo_vehicle_arm_baseline.json
