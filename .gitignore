@@ -36,11 +36,14 @@ Placo/build error.txt
 **/.vscode/
 **/.claude/
 
-# Generated learning trajectories and replay files
+# Legacy generated trajectories in the repository root
 /arm_ik_trajectory.json
+/arm_l_path_trajectory.json
 /arm_disturbance_replay.json
 /arm_tracking_replay.json
 /arm_tracking_predicted_replay.json
 /arm_tracking_limited_replay.json
 /arm_tracking_bounded_replay.json
 /placo_vehicle_arm_baseline.json
+/placo_vehicle_arm_z25.json
+/placo_vehicle_arm_z25_replay.json

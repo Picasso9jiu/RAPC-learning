@@ -12,10 +12,10 @@ import numpy as np
 import pinocchio as pin
 
 
-# 从脚本所在目录找模型和输出文件，这样可以从任意目录启动脚本。
-HERE = Path(__file__).resolve().parent
-URDF = HERE / "Placo" / "experiments" / "vehicle_arm" / "vehicle_arm.urdf"
-OUTPUT = HERE / "arm_ik_trajectory.json"
+# 从仓库根目录定位模型，生成的轨迹放在 .cache，便于其他练习读取。
+ROOT = Path(__file__).resolve().parents[2]
+URDF = ROOT / "Placo" / "experiments" / "vehicle_arm" / "vehicle_arm.urdf"
+OUTPUT = ROOT / ".cache" / "arm_ik_trajectory.json"
 # LIFT_METERS 是沿世界坐标系 +Z 的抬升距离，单位是米。
 # DURATION_SECONDS 是轨迹上从起点到终点的用时，会影响关节所需的速度。
 # SAMPLE_COUNT 包含起点和终点，101 个采样点之间有 100 个时间间隔。
@@ -34,7 +34,7 @@ def main():
     # arm_v 对应速度和增量向量的索引，也用于选雅可比矩阵的列。
     # 例如底盘的朝向在构型中用四元数表示，在速度向量中用三个分量表示角速度。
     arm_q = [joint.idx_q for joint in arm]
-    # 限位练习临时收紧第 2 轴的下限。注释这一行可恢复 URDF 里的下限。
+    # 取消下一行注释，可在本次仿真收紧第 2 轴下限，数值从度换算成弧度。
     # model.lowerPositionLimit[arm_q[1]] = np.deg2rad(-35.0)
     arm_v = [joint.idx_v for joint in arm]
     q = pin.neutral(model)
@@ -60,11 +60,11 @@ def main():
     frames = []
     max_position_error = 0.0
     max_orientation_error = 0.0
-    # 外层循环沿时间推进。t / DURATION_SECONDS 从 0 到 1，
-    # 目标位置沿直线前进，目标朝向取初始朝向。
+    # 外层循环为每个时刻生成一组目标。位置沿世界 +Z 抬升，
+    # 朝向绕初始 TCP 坐标系的 Y 轴逐渐旋转，终点转角由 angle 那一行设定。
     for t in np.linspace(0.0, DURATION_SECONDS, SAMPLE_COUNT):
         # target = start.translation + (t / DURATION_SECONDS) * lift
-        # 三次三次 `smoothstep`
+        # 上方保留了匀速的位置公式。本实验用三次 smoothstep，让起止目标速度为零。
         u = t / DURATION_SECONDS
         progress = u * u * (3.0 - 2.0 * u)
         target = start.translation + progress * lift
@@ -102,7 +102,7 @@ def main():
         actual = data.oMf[tcp_id]
         max_position_error = max(max_position_error, np.linalg.norm(target - actual.translation))
         max_orientation_error = max(max_orientation_error, np.linalg.norm(pin.log3(target_rotation @ actual.rotation.T)))
-        # 用当前模型里的上下限检查这一帧。越界会在写出轨迹文件前中止。
+        # 这一帧的逆解完成后才检查关节角。越界会中止本次轨迹导出。
         if np.any(q[arm_q] < model.lowerPositionLimit[arm_q]) or np.any(q[arm_q] > model.upperPositionLimit[arm_q]):
             raise RuntimeError(f"Arm position limit exceeded at {t:.2f} s")
 
@@ -132,13 +132,14 @@ def main():
 
     # 速度统计使用已保存的相邻采样点，和内层逆解的迭代步是两回事。
     # 角度差除以时间差，得到每段的平均角速度。每列取绝对值最大值，
-    # 用于和 URDF 中对应轴的速度上限比较。
+    # 脚本把峰值和 URDF 上限一起打印，供读数比较。
     sample_times = np.array([frame["t"] for frame in frames])
     joint_angles = np.array([frame["q"] for frame in frames])[:, arm_q]
     joint_speeds = np.diff(joint_angles, axis=0) / np.diff(sample_times)[:, None]
     peak_joint_speeds = np.max(np.abs(joint_speeds), axis=0)
 
     trajectory = {"format": "placo.vehicle_arm.trajectory.v2", "links": visual_links, "frames": frames}
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(trajectory, allow_nan=False), encoding="utf-8")
     print("Initial joint angles [deg]", np.degrees(q_start[arm_q]).round(2))
     print("Final joint angles [deg]  ", np.degrees(q[arm_q]).round(2))

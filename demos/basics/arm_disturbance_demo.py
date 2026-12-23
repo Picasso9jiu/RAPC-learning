@@ -2,26 +2,24 @@
 
 import argparse
 import json
-from pathlib import Path
 
 import numpy as np
 import pinocchio as pin
 
-from arm_ik_demo import URDF
+from arm_ik_demo import OUTPUT as TRAJECTORY, URDF
 
-
-TRAJECTORY = Path(__file__).resolve().with_name("arm_ik_trajectory.json")
+# 输入是 arm_ik_demo.py 生成的轨迹。从中间一帧取参考构型。
 REPLAY = TRAJECTORY.with_name("arm_disturbance_replay.json")
-BASE_SHIFT_METERS = -0.01
-REPLAY_FPS = 60
+BASE_SHIFT_METERS = -0.01  # 世界 X 向偏移量，单位是米。负值表示沿 −X 移动。
+REPLAY_FPS = 60           # 回放的帧率，用于给构型序列安排时间。
 
 
 def export_replay(model, data, links, tcp_id, target_xyz, configurations):
-    # 用缓起缓停插值构型，再做正运动学，确保画面中的连杆保持连接。
+    # 依次展示原状态、底盘偏移、机械臂补偿和复位。插值用来安排回放中的过渡。
     nominal, shifted, compensated = configurations
     phases = (
         (nominal, shifted, 24),
-        (shifted, shifted, 9),
+        (shifted, shifted, 9),  # 首尾构型相同，停在偏移后的画面供观察。
         (shifted, compensated, 36),
         (compensated, compensated, 12),
         (compensated, nominal, 30),
@@ -38,11 +36,11 @@ def export_replay(model, data, links, tcp_id, target_xyz, configurations):
 
 
 def write_replay(model, data, links, tcp_id, target_xyz, samples, output, fps=REPLAY_FPS):
-    link_ids = [model.getFrameId(name) for name in links]
+    link_ids = [model.getFrameId(name) for name in links]  # 让每帧位姿和 links 中的名称一一对应。
     base_id = model.getFrameId("base_link")
     frames = []
     for configuration in samples:
-        pin.framesForwardKinematics(model, data, configuration)
+        pin.framesForwardKinematics(model, data, configuration)  # 从每帧 q 算出可直接播放的连杆位姿。
         link_poses = []
         for link_id in link_ids:
             pose = data.oMf[link_id]
@@ -53,7 +51,7 @@ def write_replay(model, data, links, tcp_id, target_xyz, samples, output, fps=RE
             "q": configuration.tolist(),
             "base_xyz": data.oMf[base_id].translation.tolist(),
             "tcp_xyz": data.oMf[tcp_id].translation.tolist(),
-            "tcp_target_xyz": target_xyz.tolist(),
+            "tcp_target_xyz": target_xyz.tolist(),  # 全部帧共用同一个世界坐标目标。
             "link_poses": link_poses,
         })
 
@@ -68,7 +66,8 @@ def write_replay(model, data, links, tcp_id, target_xyz, samples, output, fps=RE
 
 
 def compensate(model, data, tcp_id, arm_v, target, q):
-    # 只更新六个臂关节。底盘位置由调用方根据当前掌握的位姿写入 q。
+    # 输入目标 TCP 位姿和初始 q，返回修正后的 q。只填六个臂关节的增量。
+    # 调用方负责给定底盘位姿，并检查返回构型的限位与最终误差。
     for _ in range(12):
         pin.framesForwardKinematics(model, data, q)
         actual = data.oMf[tcp_id]
@@ -78,7 +77,9 @@ def compensate(model, data, tcp_id, arm_v, target, q):
         if np.linalg.norm(error) < 1e-9:
             break
 
+        # 用世界坐标轴表示 TCP 的小运动，使雅可比预测的变化和上面的误差可以比较。
         jacobian = pin.computeFrameJacobian(model, data, q, tcp_id, pin.LOCAL_WORLD_ALIGNED)[:, arm_v]
+        # 阻尼最小二乘选出六轴的增量。其余分量保持为零，再由 integrate 更新构型。
         delta = np.zeros(model.nv)
         delta[arm_v] = jacobian.T @ np.linalg.solve(jacobian @ jacobian.T + 1e-6 * np.eye(6), error)
         q = pin.integrate(model, q, delta)
@@ -90,6 +91,7 @@ def main():
     parser.add_argument("--export-replay", action="store_true", help="导出底盘偏移和逆解补偿的连续回放。")
     args = parser.parse_args()
 
+    # 用同一帧的原构型做对照，后面分别计算沿用原关节角和重新求逆解的效果。
     trajectory = json.loads(TRAJECTORY.read_text(encoding="utf-8"))
     frames = trajectory["frames"]
     frame = frames[len(frames) // 2]
@@ -117,6 +119,7 @@ def main():
     # 只填入六个臂关节的增量，让底盘留在偏移后的位置。
     q = compensate(model, data, tcp_id, arm_v, target, shifted_q)
 
+    # 补偿后用新构型重算实际位姿，再和之前保留的世界目标比较。
     pin.framesForwardKinematics(model, data, q)
     actual = data.oMf[tcp_id]
     compensated_error = actual.translation - target.translation

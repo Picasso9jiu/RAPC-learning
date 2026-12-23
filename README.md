@@ -2,20 +2,19 @@
 
 本仓库用于记录机械臂规划控制的学习过程，基础工程来自 PlaCo 的车臂协同项目。
 
-当前学习方式是先用小实验理解基础概念，再回到 PlaCo 原工程阅读实现。学习内容包括末端目标、正运动学、雅可比、数值逆运动学、关节约束、轨迹时间参数化、碰撞检测、姿态选择和扰动补偿。后续会继续分析 PlaCo 的 `KinematicsSolver`、车轮任务、末端任务和二次规划实现。
+前期用小实验认识正运动学、逆运动学、限位、碰撞检测和扰动补偿。现在沿 PlaCo 原工程复现整套任务，再用自编仿真验证各环节。
 
 ## 目录说明
 
 | 路径 | 内容 |
 | --- | --- |
 | `Placo/` | PlaCo 源码、文档、URDF 模型和车臂实验 |
-| `arm_ik_demo.py` | 固定底盘的末端逆运动学练习 |
-| `arm_collision_demo.py` | TCP 保护球和盒子的碰撞检测练习 |
-| `arm_disturbance_demo.py` | 单帧底盘偏移补偿练习 |
-| `arm_tracking_demo.py` | 连续底盘运动、反馈延迟、位置预测和关节限速练习 |
-| `机械臂仿真学习笔记.md` | 学习路线、实验过程、知识点和源码阅读记录 |
+| [demos/basics/](demos/basics) | 逆运动学、球盒碰撞检测、底盘偏移补偿和连续跟踪四个基础练习 |
+| [demos/workflows/](demos/workflows) | L 形轨迹练习，串起目标生成、逆解、误差检查和回放 |
+| [机械臂基础概念与小实验笔记](机械臂基础概念与小实验笔记.md) | 按知识点查找基础练习、参数和实验现象 |
+| [机械臂任务流程复现笔记](机械臂任务流程复现笔记.md) | 按场景记录原工程复现、自编仿真和后续学习路线 |
 
-根目录下由脚本生成的 JSON 轨迹和回放文件没有纳入 Git。运行对应脚本后会在本地重新生成。`Placo` 目录中原项目自带的示例轨迹文件属于工程样例，仍保留在仓库中。
+运行脚本会在仓库根目录的 `.cache/` 生成 JSON 轨迹和回放文件。基础练习中的碰撞、扰动和连续跟踪读取逆解脚本生成的 `.cache/arm_ik_trajectory.json`。L 形轨迹可以独立生成。`Placo/` 自带的示例轨迹也可以直接用于回放。
 
 两个作为背景资料的 Word 文档不放入仓库。
 
@@ -43,67 +42,88 @@ Placo/experiments/vehicle_arm/vehicle_arm.urdf
 - Windows 端的 Meshcat
 - CMake、Ninja、C++17 编译器、Eigen、eiquadprog、JSONCPP、Boost 和 PlaCo 的其他编译依赖
 
+### WSL 中配置学习脚本的 Python 环境
+
+如果已经有 `placo_rpc` 环境，可以直接运行下方的实验。首次配置时，在已安装 Conda 的 WSL Ubuntu 中创建环境。
+
+```bash
+conda create -n placo_rpc -c conda-forge python=3.10 pinocchio=3.8 numpy scipy
+```
+
+下方命令假定 Conda 安装在 WSL 用户目录的 `~/miniconda3`。安装在其他位置时，替换命令中的 Python 路径即可。
+
 ## Windows 端安装 Meshcat 依赖
 
 如果工作区已有 `.venv-meshcat`，可以直接使用。没有时可以创建一个 Windows 虚拟环境：
 
 ```powershell
-cd D:\EAI\RPC
 py -3.12 -m venv .venv-meshcat
 .\.venv-meshcat\Scripts\python.exe -m pip install numpy meshcat scipy
 ```
 
 ## 运行学习脚本
 
+先在 Windows PowerShell 中进入克隆后的仓库根目录，再执行下面的命令。WSL 命令中的脚本路径也相对于这个目录。
+
 ### 1. 生成固定底盘的逆解轨迹
 
 ```powershell
-cd D:\EAI\RPC
-wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B /mnt/d/EAI/RPC/arm_ik_demo.py'
+wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B demos/basics/arm_ik_demo.py'
 ```
 
-脚本会生成 `arm_ik_trajectory.json`。
+脚本会生成 `.cache/arm_ik_trajectory.json`。
 
 ### 2. 用 Meshcat 回放逆解轨迹
 
 ```powershell
 .\.venv-meshcat\Scripts\python.exe -u .\Placo\experiments\vehicle_arm\visualize.py `
-  --trajectory .\arm_ik_trajectory.json --speed 0.5
+  --trajectory .\.cache\arm_ik_trajectory.json --speed 0.5
 ```
 
 打开终端打印的 `Viewer URL`。
 
 ### 3. 运行碰撞检测练习
 
-先生成 `arm_ik_trajectory.json`，再运行：
+先生成 `.cache/arm_ik_trajectory.json`，再运行：
 
 ```powershell
-.\.venv-meshcat\Scripts\python.exe -X utf8 .\arm_collision_demo.py --view
+.\.venv-meshcat\Scripts\python.exe -X utf8 .\demos\basics\arm_collision_demo.py --view
 ```
 
 ### 4. 运行单帧扰动补偿练习
 
 ```powershell
-wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B /mnt/d/EAI/RPC/arm_disturbance_demo.py --export-replay'
+wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B demos/basics/arm_disturbance_demo.py --export-replay'
 .\.venv-meshcat\Scripts\python.exe -u .\Placo\experiments\vehicle_arm\visualize.py `
-  --trajectory .\arm_disturbance_replay.json
+  --trajectory .\.cache\arm_disturbance_replay.json
 ```
 
-脚本会生成 `arm_disturbance_replay.json`。
+脚本会生成 `.cache/arm_disturbance_replay.json`。
 
 ### 5. 运行连续跟踪和反馈延迟练习
 
 ```powershell
-wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B /mnt/d/EAI/RPC/arm_tracking_demo.py'
+wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B demos/basics/arm_tracking_demo.py'
 ```
 
 导出指定回放时，例如：
 
 ```powershell
-wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B /mnt/d/EAI/RPC/arm_tracking_demo.py --export-replay bounded'
+wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B demos/basics/arm_tracking_demo.py --export-replay bounded'
 .\.venv-meshcat\Scripts\python.exe -u .\Placo\experiments\vehicle_arm\visualize.py `
-  --trajectory .\arm_tracking_bounded_replay.json
+  --trajectory .\.cache\arm_tracking_bounded_replay.json
 ```
+
+### 6. 运行自编的 L 形轨迹
+
+底盘固定，枪尖先抬高 5 cm，再沿世界坐标系 `+Y` 横移 5 cm。枪身默认保持初始朝向，可以用 `TOOL_TILT_DEGREES` 做偏角对照。脚本直接加载 URDF 和设定的初始关节角，生成 `.cache/arm_l_path_trajectory.json`。
+
+```powershell
+wsl.exe -d Ubuntu -- bash -lc '~/miniconda3/envs/placo_rpc/bin/python -B demos/workflows/arm_l_path_demo.py'
+.\.venv-meshcat\Scripts\python.exe -u .\Placo\experiments\vehicle_arm\visualize.py --trajectory .\.cache\arm_l_path_trajectory.json --speed 0.5
+```
+
+在终端比较拐角和终点的枪尖位移，再打开 `Viewer URL` 看枪尖怎样换方向。 [练习与阅读顺序](机械臂任务流程复现笔记.md#自编仿真枪尖走一条-l-形轨迹)
 
 ## 复跑原 PlaCo 车臂直线实验
 
@@ -114,29 +134,28 @@ Placo/README.md
 Placo/experiments/vehicle_arm/README.md
 ```
 
-当前本机已经验证过一套独立编译环境，使用 Eigen 3.4 和 Pinocchio 3.8。编译完成后，可以这样运行：
+当前本机已经验证过一套独立编译环境，使用 Eigen 3.4 和 Pinocchio 3.8。以下命令使用本机已有的构建目录和依赖目录。编译完成后，在 WSL 中进入仓库根目录执行。
 
 ```bash
+mkdir -p .cache
 export LD_LIBRARY_PATH="$HOME/.cache/placo-rpc-env/lib"
 "$HOME/.cache/placo-rpc-build-eigen3/vehicle_arm_experiment" \
-  /mnt/d/EAI/RPC/Placo/experiments/vehicle_arm/vehicle_arm.urdf \
-  /mnt/d/EAI/RPC/placo_vehicle_arm_baseline.json
+  Placo/experiments/vehicle_arm/vehicle_arm.urdf \
+  .cache/placo_vehicle_arm_baseline.json
 ```
 
-程序会生成 `placo_vehicle_arm_baseline.json`。
+程序会生成 `.cache/placo_vehicle_arm_baseline.json`。
 
 然后在 Windows 端回放：
 
 ```powershell
 .\.venv-meshcat\Scripts\python.exe -u .\Placo\experiments\vehicle_arm\visualize.py `
-  --trajectory .\placo_vehicle_arm_baseline.json --speed 0.25
+  --trajectory .\.cache\placo_vehicle_arm_baseline.json --speed 0.25
 ```
 
 该实验内部每 1 ms 求解一次，每 10 个求解步导出一帧。程序会检查统一车臂模型、车轮运动、机械臂补偿、TCP 跟踪、底盘平面运动和车轮约束闭合。
 
 ## 学习进度
 
-学习路线和实验记录在[机械臂仿真学习笔记](机械臂仿真学习笔记.md)中维护。
-
-第一周主要通过小实验了解基础概念和基本仿真流程。下一阶段从 PlaCo 车臂直线实验开始，沿主循环阅读目标更新、`WheelTask`、`FrameTask`、`KinematicsSolver`、关节限位、速度限位和二次规划。
+已生成车臂直线、圆柱内壁和 L 形实验的基线轨迹，也完成了 L 形轨迹的枪尖净空、用时和偏角对照。下一步在同一条 L 形轨迹上验证工件偏移补偿，再用 PlaCo 搭建平面喷涂场景。 [任务流程学习路线](机械臂任务流程复现笔记.md#学习路线)
 
